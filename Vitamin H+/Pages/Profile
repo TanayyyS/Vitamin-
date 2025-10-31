@@ -1,0 +1,193 @@
+import React, { useState, useEffect } from "react";
+import { User } from "@/entities/all";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { 
+  User as UserIcon, 
+  Mail, 
+  Shield,
+  Settings,
+  LogOut
+} from "lucide-react";
+import { motion } from "framer-motion";
+
+export default function Profile() {
+  const [user, setUser] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    loadUserData();
+  }, []);
+
+  const loadUserData = async () => {
+    setIsLoading(true);
+    try {
+      const userData = await User.me();
+      setUser(userData);
+    } catch (error) {
+      console.error('Error loading user data:', error);
+    }
+    setIsLoading(false);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await User.logout();
+      window.location.reload();
+    } catch (error) {
+      console.error('Error logging out:', error);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="p-6 md:p-8">
+        <div className="max-w-2xl mx-auto">
+          <div className="animate-pulse space-y-6">
+            <div className="h-8 bg-slate-200 rounded w-1/3"></div>
+            <div className="h-64 bg-slate-200 rounded-xl"></div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 md:p-8 space-y-8">
+      <div className="max-w-2xl mx-auto">
+        <motion.div
+          
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          
+          className="mb-8"
+        >
+          <h1 className="text-3xl md:text-4xl font-bold text-slate-800 mb-2">
+            Profile
+          </h1>
+          <p className="text-slate-600">
+            Manage your account settings and preferences
+          </p>
+        </motion.div>
+
+        <motion.div
+          
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          
+        >
+          <Card className="bg-white/80 backdrop-blur-sm border border-blue-100/50 shadow-xl">
+            <CardHeader className="border-b border-blue-100/50">
+              <CardTitle className="flex items-center gap-3">
+                <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full flex items-center justify-center">
+                  <UserIcon className="w-6 h-6 text-white" />
+                </div>
+                Account Information
+              </CardTitle>
+            </CardHeader>
+            
+            <CardContent className="p-6 space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label className="text-slate-700 font-medium flex items-center gap-2">
+                    <UserIcon className="w-4 h-4" />
+                    Full Name
+                  </Label>
+                  <Input
+                    value={user?.full_name || ''}
+                    readOnly
+                    className="border-slate-200 bg-slate-50"
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label className="text-slate-700 font-medium flex items-center gap-2">
+                    <Mail className="w-4 h-4" />
+                    Email Address
+                  </Label>
+                  <Input
+                    value={user?.email || ''}
+                    readOnly
+                    className="border-slate-200 bg-slate-50"
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label className="text-slate-700 font-medium flex items-center gap-2">
+                    <Shield className="w-4 h-4" />
+                    Role
+                  </Label>
+                  <Input
+                    value={user?.role || 'user'}
+                    readOnly
+                    className="border-slate-200 bg-slate-50"
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label className="text-slate-700 font-medium flex items-center gap-2">
+                    <Settings className="w-4 h-4" />
+                    Member Since
+                  </Label>
+                  <Input
+                    value={user?.created_date ? new Date(user.created_date).toLocaleDateString() : 'N/A'}
+                    readOnly
+                    className="border-slate-200 bg-slate-50"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-6 border-t border-slate-100">
+                <div className="flex flex-col sm:flex-row gap-4">
+                  <div className="flex-1">
+                    <h3 className="font-semibold text-slate-800 mb-2">Account Actions</h3>
+                    <p className="text-sm text-slate-600">
+                      Authentication is managed securely by the platform. 
+                      Your data is protected and automatically backed up.
+                    </p>
+                  </div>
+                  <Button
+                    onClick={handleLogout}
+                    variant="outline"
+                    className="border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300"
+                  >
+                    <LogOut className="w-4 h-4 mr-2" />
+                    Sign Out
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        <motion.div
+          
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          
+        >
+          <Card className="bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-100/50">
+            <CardContent className="p-6">
+              <div className="flex items-start gap-4">
+                <div className="w-10 h-10 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-lg flex items-center justify-center">
+                  <Settings className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-slate-800 mb-2">Stay Healthy</h3>
+                  <p className="text-slate-600 text-sm">
+                    Keep your medicine schedule organized and never miss a dose. 
+                    Your health is your wealth!
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,53 @@
+{
+  "name": "Notification",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Notification title"
+    },
+    "message": {
+      "type": "string",
+      "description": "Notification message"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "low_stock",
+        "expiring_soon",
+        "expired"
+      ],
+      "description": "Type of notification"
+    },
+    "medicine_id": {
+      "type": "string",
+      "description": "ID of the related medicine"
+    },
+    "medicine_name": {
+      "type": "string",
+      "description": "Name of the related medicine"
+    },
+    "is_read": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the notification has been read"
+    },
+    "priority": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ],
+      "default": "medium",
+      "description": "Priority level of the notification"
+    }
+  },
+  "required": [
+    "title",
+    "message",
+    "type",
+    "medicine_id",
+    "medicine_name"
+  ]
+}

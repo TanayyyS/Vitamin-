@@ -1,0 +1,151 @@
+
+import React from 'react';
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { 
+  Calendar, 
+  Clock, 
+  Edit, 
+  AlertTriangle,
+  CheckCircle,
+  Minus
+} from "lucide-react";
+import { format, differenceInDays } from "date-fns";
+import { motion } from "framer-motion";
+
+const timingIcons = {
+  morning: "🌅",
+  afternoon: "☀️", 
+  evening: "🌆",
+  night: "🌙"
+};
+
+export default function MedicineCard({ medicine, onEdit, onTakeDose, delay = 0 }) {
+  const daysUntilExpiry = differenceInDays(new Date(medicine.expiry_date), new Date());
+  const isExpired = daysUntilExpiry < 0;
+  const isExpiringSoon = daysUntilExpiry <= 30 && daysUntilExpiry >= 0;
+  const isLowStock = medicine.quantity <= 3;
+  
+  const getStatusBadge = () => {
+    if (isExpired) {
+      return <Badge className="bg-red-100 text-red-800 border-red-200">Expired</Badge>;
+    }
+    if (isExpiringSoon) {
+      return <Badge className="bg-amber-100 text-amber-800 border-amber-200">Expiring Soon</Badge>;
+    }
+    if (isLowStock) {
+      return <Badge className="bg-blue-100 text-blue-800 border-blue-200">Low Stock</Badge>;
+    }
+    return <Badge className="bg-green-100 text-green-800 border-green-200">Active</Badge>;
+  };
+
+  const getCardBorder = () => {
+    if (isExpired) return "border-red-200 hover:border-red-300";
+    if (isExpiringSoon) return "border-amber-200 hover:border-amber-300";
+    if (isLowStock) return "border-blue-200 hover:border-blue-300";
+    return "border-green-200 hover:border-green-300";
+  };
+
+  return (
+    <motion.div
+      
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay }}
+      
+    >
+      <Card className={`bg-white/80 backdrop-blur-sm ${getCardBorder()} border hover:shadow-lg transition-all duration-300 hover:scale-[1.02]`}>
+        <CardHeader className="pb-4">
+          <div className="flex justify-between items-start">
+            <div className="space-y-2">
+              <h3 className="font-bold text-lg text-slate-800">{medicine.name}</h3>
+              <p className="text-slate-600">{medicine.dosage}</p>
+              {getStatusBadge()}
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => onEdit(medicine)}
+              className="hover:bg-blue-50 text-slate-400 hover:text-blue-600"
+            >
+              <Edit className="w-4 h-4" />
+            </Button>
+          </div>
+        </CardHeader>
+        
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex items-center gap-2 text-sm">
+              <div className="w-8 h-8 bg-blue-50 rounded-lg flex items-center justify-center">
+                <Minus className="w-4 h-4 text-blue-600" />
+              </div>
+              <div>
+                <p className="text-slate-500">Stock</p>
+                <p className="font-semibold text-slate-800">{medicine.quantity} left</p>
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-2 text-sm">
+              <div className="w-8 h-8 bg-amber-50 rounded-lg flex items-center justify-center">
+                <Calendar className="w-4 h-4 text-amber-600" />
+              </div>
+              <div>
+                <p className="text-slate-500">Expires</p>
+                <p className="font-semibold text-slate-800">
+                  {format(new Date(medicine.expiry_date), "MMM d, yyyy")}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm text-slate-500">
+              <Clock className="w-4 h-4" />
+              <span>Timing</span>
+            </div>
+            <div className="flex gap-2 flex-wrap">
+              {medicine.timing.map((time) => (
+                <Badge 
+                  key={time} 
+                  variant="outline" 
+                  className="bg-slate-50 text-slate-700 border-slate-200"
+                >
+                  {timingIcons[time]} {time.charAt(0).toUpperCase() + time.slice(1)}
+                </Badge>
+              ))}
+            </div>
+          </div>
+
+          {medicine.notes && (
+            <div className="p-3 bg-slate-50 rounded-lg">
+              <p className="text-sm text-slate-600">{medicine.notes}</p>
+            </div>
+          )}
+
+          <div className="flex gap-2 pt-2">
+            <Button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onTakeDose(medicine);
+              }}
+              disabled={medicine.quantity <= 0}
+              className="flex-1 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <CheckCircle className="w-4 h-4 mr-2" />
+              Take Dose
+            </Button>
+          </div>
+          
+          {daysUntilExpiry >= 0 && (
+            <p className="text-xs text-center text-slate-500">
+              {daysUntilExpiry === 0 ? "Expires today" : `${daysUntilExpiry} days until expiry`}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}

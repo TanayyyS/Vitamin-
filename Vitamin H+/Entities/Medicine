@@ -1,0 +1,65 @@
+{
+  "name": "Medicine",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Name of the medicine"
+    },
+    "dosage": {
+      "type": "string",
+      "description": "Dosage information (e.g., 500mg, 2 tablets)"
+    },
+    "quantity": {
+      "type": "number",
+      "description": "Current stock quantity"
+    },
+    "initial_quantity": {
+      "type": "number",
+      "description": "Initial quantity when added"
+    },
+    "timing": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "morning",
+          "afternoon",
+          "evening",
+          "night"
+        ]
+      },
+      "description": "When to take the medicine"
+    },
+    "expiry_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Expiry date of the medicine"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Additional notes about the medicine"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "tablet",
+        "capsule",
+        "syrup",
+        "injection",
+        "ointment",
+        "inhaler",
+        "other"
+      ],
+      "default": "tablet",
+      "description": "Type/category of medicine"
+    }
+  },
+  "required": [
+    "name",
+    "dosage",
+    "quantity",
+    "expiry_date",
+    "timing"
+  ]
+}

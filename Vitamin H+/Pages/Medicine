@@ -1,0 +1,340 @@
+
+import React, { useState, useEffect, useCallback } from "react";
+import { Medicine } from "@/entities/all";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Search, Filter, Plus } from "lucide-react";
+import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { differenceInDays } from "date-fns";
+
+import MedicineCard from "../components/medicines/MedicineCard";
+import MedicineForm from "../components/medicines/MedicineForm";
+
+export default function Medicines() {
+  const [medicines, setMedicines] = useState([]);
+  const [filteredMedicines, setFilteredMedicines] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [editingMedicine, setEditingMedicine] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [timingFilter, setTimingFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("name");
+
+  // Check URL parameters for initial filter and edit state
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const filterParam = urlParams.get('filter');
+    const editParam = urlParams.get('edit');
+    
+    if (filterParam && filterParam !== 'all') {
+      setStatusFilter(filterParam);
+    }
+    
+    if (editParam) {
+      // Find and set the medicine to edit
+      // Only attempt to set editingMedicine if medicines are loaded and
+      // we are not already editing the same medicine (or any medicine if editingMedicine is null)
+      if (medicines.length > 0 && (!editingMedicine || editingMedicine.id !== editParam)) {
+        const medicineToEdit = medicines.find(m => m.id === editParam);
+        if (medicineToEdit) {
+          setEditingMedicine(medicineToEdit);
+          // The 'edit' URL parameter will be cleared by handleSaveMedicine or handleCancelEdit
+          // upon form submission or cancellation.
+        }
+      }
+    }
+  }, [medicines, editingMedicine]); // Added editingMedicine to dependencies to correctly evaluate the condition for setting it.
+
+  const filterAndSortMedicines = useCallback(() => {
+    let filtered = [...medicines];
+
+    // Search filter
+    if (searchQuery.trim()) {
+      filtered = filtered.filter(medicine => 
+        medicine.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        medicine.dosage.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+
+    // Status filter
+    if (statusFilter !== "all") {
+      filtered = filtered.filter(medicine => {
+        const daysUntilExpiry = differenceInDays(new Date(medicine.expiry_date), new Date());
+        const isExpired = daysUntilExpiry < 0;
+        const isExpiringSoon = daysUntilExpiry <= 30 && daysUntilExpiry >= 0;
+        const isLowStock = medicine.quantity <= 3;
+
+        switch (statusFilter) {
+          case "active":
+            return !isExpired && !isExpiringSoon && !isLowStock;
+          case "expiring_soon":
+            return isExpiringSoon;
+          case "expired":
+            return isExpired;
+          case "low_stock":
+            return isLowStock;
+          default:
+            return true;
+        }
+      });
+    }
+
+    // Timing filter
+    if (timingFilter !== "all") {
+      filtered = filtered.filter(medicine => 
+        medicine.timing.includes(timingFilter)
+      );
+    }
+
+    // Sorting
+    filtered.sort((a, b) => {
+      switch (sortBy) {
+        case "name":
+          return a.name.localeCompare(b.name);
+        case "name_desc":
+          return b.name.localeCompare(a.name);
+        case "expiry_nearest":
+          return new Date(a.expiry_date) - new Date(b.expiry_date);
+        case "expiry_farthest":
+          return new Date(b.expiry_date) - new Date(a.expiry_date);
+        case "quantity_low":
+          return a.quantity - b.quantity;
+        case "quantity_high":
+          return b.quantity - a.quantity;
+        default:
+          return 0;
+      }
+    });
+
+    setFilteredMedicines(filtered);
+  }, [medicines, searchQuery, statusFilter, timingFilter, sortBy]);
+
+  const loadMedicines = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const fetchedMedicines = await Medicine.list('-created_date');
+      setMedicines(fetchedMedicines);
+    } catch (error) {
+      console.error('Error loading medicines:', error);
+    }
+    setIsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    loadMedicines();
+  }, [loadMedicines]);
+
+  useEffect(() => {
+    filterAndSortMedicines();
+  }, [filterAndSortMedicines]);
+
+  const handleTakeDose = async (medicine) => {
+    if (medicine.quantity > 0) {
+      try {
+        await Medicine.update(medicine.id, {
+          quantity: medicine.quantity - 1
+        });
+        // Update the local state immediately for better UX
+        setMedicines(prevMedicines => 
+          prevMedicines.map(m => 
+            m.id === medicine.id 
+              ? { ...m, quantity: m.quantity - 1 }
+              : m
+          )
+        );
+        // Then reload data to ensure consistency
+        await loadMedicines();
+      } catch (error) {
+        console.error('Error taking dose:', error);
+        // Reload data in case of error to ensure UI is consistent
+        await loadMedicines();
+      }
+    }
+  };
+
+  const handleSaveMedicine = async (medicineData) => {
+    try {
+      if (editingMedicine) {
+        await Medicine.update(editingMedicine.id, medicineData);
+      } else {
+        await Medicine.create(medicineData);
+      }
+      setEditingMedicine(null);
+      // Clear URL parameters
+      window.history.replaceState({}, document.title, window.location.pathname);
+      loadMedicines();
+    } catch (error) {
+      console.error('Error saving medicine:', error);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditingMedicine(null);
+    // Clear URL parameters
+    window.history.replaceState({}, document.title, window.location.pathname);
+  };
+
+  if (editingMedicine) {
+    return (
+      <div className="p-6 md:p-8">
+        <div className="max-w-2xl mx-auto">
+          <MedicineForm
+            medicine={editingMedicine}
+            onSave={handleSaveMedicine}
+            onCancel={handleCancelEdit}
+            isLoading={false}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 md:p-8 space-y-8">
+      <div className="max-w-7xl mx-auto">
+        <motion.div
+          
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          
+          className="flex justify-between items-start mb-8"
+        >
+          <div>
+            <h1 className="text-3xl md:text-4xl font-bold text-slate-800 mb-2">
+              My Medicines
+            </h1>
+            <p className="text-slate-600">
+              Manage your medicine collection and track dosages
+            </p>
+          </div>
+          <Link to={createPageUrl("AddMedicine")}>
+            <Button className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white shadow-sm">
+              <Plus className="w-4 h-4 mr-2" />
+              Add Medicine
+            </Button>
+          </Link>
+        </motion.div>
+
+        {/* Search and Filters */}
+        <motion.div
+          
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          
+          className="bg-white/80 backdrop-blur-sm border border-blue-100/50 rounded-xl p-6 mb-8"
+        >
+          <div className="space-y-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4" />
+              <Input
+                placeholder="Search medicines by name or dosage..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10 border-slate-200 focus:border-blue-300 focus:ring-blue-200"
+              />
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="border-slate-200 focus:border-blue-300">
+                  <SelectValue placeholder="Filter by status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="expiring_soon">Expiring Soon</SelectItem>
+                  <SelectItem value="expired">Expired</SelectItem>
+                  <SelectItem value="low_stock">Low Stock</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select value={timingFilter} onValueChange={setTimingFilter}>
+                <SelectTrigger className="border-slate-200 focus:border-blue-300">
+                  <SelectValue placeholder="Filter by timing" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Timings</SelectItem>
+                  <SelectItem value="morning">Morning</SelectItem>
+                  <SelectItem value="afternoon">Afternoon</SelectItem>
+                  <SelectItem value="evening">Evening</SelectItem>
+                  <SelectItem value="night">Night</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select value={sortBy} onValueChange={setSortBy}>
+                <SelectTrigger className="border-slate-200 focus:border-blue-300">
+                  <SelectValue placeholder="Sort by" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="name">Name (A-Z)</SelectItem>
+                  <SelectItem value="name_desc">Name (Z-A)</SelectItem>
+                  <SelectItem value="expiry_nearest">Expiry (Nearest)</SelectItem>
+                  <SelectItem value="expiry_farthest">Expiry (Farthest)</SelectItem>
+                  <SelectItem value="quantity_low">Quantity (Low-High)</SelectItem>
+                  <SelectItem value="quantity_high">Quantity (High-Low)</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <div className="flex items-center gap-2 text-sm text-slate-600">
+                <Filter className="w-4 h-4" />
+                <span>{filteredMedicines.length} medicines</span>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Medicines Grid */}
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="animate-pulse bg-slate-200 rounded-xl h-64"></div>
+            ))}
+          </div>
+        ) : filteredMedicines.length > 0 ? (
+          <motion.div
+            
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.2 }}
+            
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+          >
+            {filteredMedicines.map((medicine, index) => (
+              <MedicineCard
+                key={medicine.id}
+                medicine={medicine}
+                onEdit={setEditingMedicine}
+                onTakeDose={handleTakeDose}
+                delay={0.3 + (index * 0.05)}
+              />
+            ))}
+          </motion.div>
+        ) : (
+          <motion.div
+            
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            
+            className="text-center py-16"
+          >
+            <div className="w-24 h-24 bg-gradient-to-r from-slate-100 to-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
+              <Filter className="w-12 h-12 text-slate-400" />
+            </div>
+            <h3 className="text-xl font-semibold text-slate-700 mb-2">No medicines found</h3>
+            <p className="text-slate-500 mb-6">
+              {searchQuery || statusFilter !== "all" || timingFilter !== "all"
+                ? "Try adjusting your search or filters"
+                : "Start by adding your first medicine"
+              }
+            </p>
+          </motion.div>
+        )}
+      </div>
+    </div>
+  );
+}

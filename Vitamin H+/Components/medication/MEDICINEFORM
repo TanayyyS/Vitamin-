@@ -1,0 +1,204 @@
+import React, { useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Save, X } from "lucide-react";
+import { motion } from "framer-motion";
+
+const timingOptions = [
+  { id: 'morning', label: 'Morning 🌅' },
+  { id: 'afternoon', label: 'Afternoon ☀️' },
+  { id: 'evening', label: 'Evening 🌆' },
+  { id: 'night', label: 'Night 🌙' }
+];
+
+const categoryOptions = [
+  { value: 'tablet', label: 'Tablet' },
+  { value: 'capsule', label: 'Capsule' },
+  { value: 'syrup', label: 'Syrup' },
+  { value: 'injection', label: 'Injection' },
+  { value: 'ointment', label: 'Ointment' },
+  { value: 'inhaler', label: 'Inhaler' },
+  { value: 'other', label: 'Other' }
+];
+
+export default function MedicineForm({ medicine, onSave, onCancel, isLoading }) {
+  const [formData, setFormData] = useState({
+    name: medicine?.name || '',
+    dosage: medicine?.dosage || '',
+    quantity: medicine?.quantity || '',
+    initial_quantity: medicine?.initial_quantity || medicine?.quantity || '',
+    timing: medicine?.timing || [],
+    expiry_date: medicine?.expiry_date || '',
+    notes: medicine?.notes || '',
+    category: medicine?.category || 'tablet'
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onSave({
+      ...formData,
+      quantity: Number(formData.quantity),
+      initial_quantity: Number(formData.initial_quantity)
+    });
+  };
+
+  const handleTimingChange = (timingId, checked) => {
+    setFormData(prev => ({
+      ...prev,
+      timing: checked 
+        ? [...prev.timing, timingId]
+        : prev.timing.filter(t => t !== timingId)
+    }));
+  };
+
+  return (
+    <motion.div
+      
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      
+    >
+      <Card className="bg-white/80 backdrop-blur-sm border border-blue-100/50 shadow-xl">
+        <CardHeader className="border-b border-blue-100/50">
+          <CardTitle className="text-xl font-bold text-slate-800">
+            {medicine ? 'Edit Medicine' : 'Add New Medicine'}
+          </CardTitle>
+        </CardHeader>
+        
+        <CardContent className="p-6">
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <Label htmlFor="name" className="text-slate-700 font-medium">Medicine Name</Label>
+                <Input
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) => setFormData({...formData, name: e.target.value})}
+                  placeholder="e.g., Paracetamol"
+                  className="border-slate-200 focus:border-blue-300 focus:ring-blue-200"
+                  required
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="dosage" className="text-slate-700 font-medium">Dosage</Label>
+                <Input
+                  id="dosage"
+                  value={formData.dosage}
+                  onChange={(e) => setFormData({...formData, dosage: e.target.value})}
+                  placeholder="e.g., 500mg, 2 tablets"
+                  className="border-slate-200 focus:border-blue-300 focus:ring-blue-200"
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="quantity" className="text-slate-700 font-medium">Current Quantity</Label>
+                <Input
+                  id="quantity"
+                  type="number"
+                  min="0"
+                  value={formData.quantity}
+                  onChange={(e) => setFormData({...formData, quantity: e.target.value})}
+                  placeholder="e.g., 30"
+                  className="border-slate-200 focus:border-blue-300 focus:ring-blue-200"
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="expiry_date" className="text-slate-700 font-medium">Expiry Date</Label>
+                <Input
+                  id="expiry_date"
+                  type="date"
+                  value={formData.expiry_date}
+                  onChange={(e) => setFormData({...formData, expiry_date: e.target.value})}
+                  className="border-slate-200 focus:border-blue-300 focus:ring-blue-200"
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="category" className="text-slate-700 font-medium">Category</Label>
+                <Select
+                  value={formData.category}
+                  onValueChange={(value) => setFormData({...formData, category: value})}
+                >
+                  <SelectTrigger className="border-slate-200 focus:border-blue-300 focus:ring-blue-200">
+                    <SelectValue placeholder="Select category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categoryOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <Label className="text-slate-700 font-medium">When to take</Label>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                {timingOptions.map((option) => (
+                  <div key={option.id} className="flex items-center space-x-2">
+                    <Checkbox
+                      id={option.id}
+                      checked={formData.timing.includes(option.id)}
+                      onCheckedChange={(checked) => handleTimingChange(option.id, checked)}
+                    />
+                    <Label 
+                      htmlFor={option.id}
+                      className="text-sm font-medium text-slate-600 cursor-pointer"
+                    >
+                      {option.label}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="notes" className="text-slate-700 font-medium">Notes (Optional)</Label>
+              <Textarea
+                id="notes"
+                value={formData.notes}
+                onChange={(e) => setFormData({...formData, notes: e.target.value})}
+                placeholder="Any additional information..."
+                className="border-slate-200 focus:border-blue-300 focus:ring-blue-200"
+                rows={3}
+              />
+            </div>
+
+            <div className="flex justify-end gap-3 pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onCancel}
+                disabled={isLoading}
+                className="border-slate-200 text-slate-600 hover:bg-slate-50"
+              >
+                <X className="w-4 h-4 mr-2" />
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isLoading || formData.timing.length === 0}
+                className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white"
+              >
+                <Save className="w-4 h-4 mr-2" />
+                {isLoading ? 'Saving...' : 'Save Medicine'}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}

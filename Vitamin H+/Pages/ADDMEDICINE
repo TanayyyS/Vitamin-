@@ -1,0 +1,58 @@
+import React, { useState } from "react";
+import { Medicine } from "@/entities/all";
+import { useNavigate } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { motion } from "framer-motion";
+
+import MedicineForm from "../components/medicines/MedicineForm";
+
+export default function AddMedicine() {
+  const navigate = useNavigate();
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleSaveMedicine = async (medicineData) => {
+    setIsLoading(true);
+    try {
+      await Medicine.create({
+        ...medicineData,
+        initial_quantity: medicineData.quantity
+      });
+      navigate(createPageUrl("Medicines"));
+    } catch (error) {
+      console.error('Error creating medicine:', error);
+    }
+    setIsLoading(false);
+  };
+
+  const handleCancel = () => {
+    navigate(createPageUrl("Medicines"));
+  };
+
+  return (
+    <div className="p-6 md:p-8 space-y-8">
+      <div className="max-w-2xl mx-auto">
+        <motion.div
+          
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          
+          className="mb-8"
+        >
+          <h1 className="text-3xl md:text-4xl font-bold text-slate-800 mb-2">
+            Add New Medicine
+          </h1>
+          <p className="text-slate-600">
+            Add a new medicine to your collection and set up reminders
+          </p>
+        </motion.div>
+
+        <MedicineForm
+          medicine={null}
+          onSave={handleSaveMedicine}
+          onCancel={handleCancel}
+          isLoading={isLoading}
+        />
+      </div>
+    </div>
+  );
+}   

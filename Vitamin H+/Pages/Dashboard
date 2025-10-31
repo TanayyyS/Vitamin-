@@ -1,0 +1,264 @@
+
+import React, { useState, useEffect, useCallback } from "react";
+import { Medicine, Notification } from "@/entities/all";
+import { differenceInDays } from "date-fns";
+import { Pill, AlertTriangle, Calendar, XCircle } from "lucide-react";
+import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+
+import StatsCard from "../components/dashboard/StatsCard";
+import MedicineCard from "../components/medicines/MedicineCard";
+
+export default function Dashboard() {
+  const [medicines, setMedicines] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const navigate = useNavigate();
+
+  const generateNotifications = useCallback(async (medicineList) => {
+    for (const medicine of medicineList) {
+      const daysUntilExpiry = differenceInDays(new Date(medicine.expiry_date), new Date());
+      const isExpired = daysUntilExpiry < 0;
+      const isExpiringSoon = daysUntilExpiry <= 30 && daysUntilExpiry >= 0;
+      const isLowStock = medicine.quantity <= 3;
+
+      // Check for existing notifications
+      const existingNotifications = await Notification.filter({
+        medicine_id: medicine.id,
+        is_read: false
+      });
+
+      if (isExpired && !existingNotifications.some(n => n.type === 'expired')) {
+        await Notification.create({
+          title: 'Medicine Expired',
+          message: `${medicine.name} has expired on ${new Date(medicine.expiry_date).toLocaleDateString()}`,
+          type: 'expired',
+          medicine_id: medicine.id,
+          medicine_name: medicine.name,
+          priority: 'high'
+        });
+      } else if (isExpiringSoon && !existingNotifications.some(n => n.type === 'expiring_soon')) {
+        await Notification.create({
+          title: 'Medicine Expiring Soon',
+          message: `${medicine.name} expires in ${daysUntilExpiry} days`,
+          type: 'expiring_soon',
+          medicine_id: medicine.id,
+          medicine_name: medicine.name,
+          priority: 'medium'
+        });
+      }
+
+      if (isLowStock && !existingNotifications.some(n => n.type === 'low_stock')) {
+        await Notification.create({
+          title: 'Low Stock Alert',
+          message: `${medicine.name} is running low. Only ${medicine.quantity} left`,
+          type: 'low_stock',
+          medicine_id: medicine.id,
+          medicine_name: medicine.name,
+          priority: 'medium'
+        });
+      }
+    }
+  }, []);
+
+  const loadDashboardData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const fetchedMedicines = await Medicine.list('-created_date');
+      setMedicines(fetchedMedicines);
+      await generateNotifications(fetchedMedicines);
+    } catch (error) {
+      console.error('Error loading dashboard data:', error);
+    }
+    setIsLoading(false);
+  }, [generateNotifications]);
+
+  useEffect(() => {
+    loadDashboardData();
+  }, [loadDashboardData]);
+
+  const handleTakeDose = async (medicine) => {
+    if (medicine.quantity > 0) {
+      try {
+        await Medicine.update(medicine.id, {
+          quantity: medicine.quantity - 1
+        });
+        // Update the local state immediately for better UX
+        setMedicines(prevMedicines => 
+          prevMedicines.map(m => 
+            m.id === medicine.id 
+              ? { ...m, quantity: m.quantity - 1 }
+              : m
+          )
+        );
+        // Then reload data to ensure consistency and re-generate notifications
+        await loadDashboardData();
+      } catch (error) {
+        console.error('Error taking dose:', error);
+        // Reload data in case of error to ensure UI is consistent with backend
+        await loadDashboardData();
+      }
+    }
+  };
+
+  const getStats = () => {
+    const totalMedicines = medicines.length;
+    const lowStock = medicines.filter(m => m.quantity <= 3).length;
+    const expiringSoon = medicines.filter(m => {
+      const days = differenceInDays(new Date(m.expiry_date), new Date());
+      return days <= 30 && days >= 0;
+    }).length;
+    const expired = medicines.filter(m => 
+      differenceInDays(new Date(m.expiry_date), new Date()) < 0
+    ).length;
+
+    return { totalMedicines, lowStock, expiringSoon, expired };
+  };
+
+  const handleStatsClick = (filterType) => {
+    const searchParams = new URLSearchParams();
+    searchParams.set('filter', filterType);
+    navigate(`${createPageUrl("Medicines")}?${searchParams.toString()}`);
+  };
+
+  const stats = getStats();
+  const recentMedicines = medicines.slice(0, 6);
+
+  if (isLoading) {
+    return (
+      <div className="p-6 md:p-8">
+        <div className="max-w-7xl mx-auto">
+          <div className="animate-pulse space-y-6">
+            <div className="h-8 bg-slate-200 rounded w-1/4"></div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {[...Array(4)].map((_, i) => (
+                <div key={i} className="h-32 bg-slate-200 rounded-xl"></div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 md:p-8 space-y-8">
+      <div className="max-w-7xl mx-auto">
+        <motion.div
+          
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          
+          className="mb-8"
+        >
+          <h1 className="text-3xl md:text-4xl font-bold text-slate-800 mb-2">
+            Dashboard
+          </h1>
+          <p className="text-slate-600">
+            Stay on top of your medicine schedule and health routine
+          </p>
+        </motion.div>
+
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <div onClick={() => handleStatsClick('all')} className="cursor-pointer">
+            <StatsCard
+              title="Total Medicines"
+              value={stats.totalMedicines}
+              icon={Pill}
+              gradient="bg-gradient-to-r from-blue-500 to-cyan-500"
+              trend="All medicines"
+              delay={0.1}
+            />
+          </div>
+          <div onClick={() => handleStatsClick('low_stock')} className="cursor-pointer">
+            <StatsCard
+              title="Low Stock"
+              value={stats.lowStock}
+              icon={AlertTriangle}
+              gradient="bg-gradient-to-r from-amber-500 to-orange-500"
+              trend="≤ 3 doses left"
+              delay={0.2}
+            />
+          </div>
+          <div onClick={() => handleStatsClick('expiring_soon')} className="cursor-pointer">
+            <StatsCard
+              title="Expiring Soon"
+              value={stats.expiringSoon}
+              icon={Calendar}
+              gradient="bg-gradient-to-r from-yellow-500 to-amber-500"
+              trend="Next 30 days"
+              delay={0.3}
+            />
+          </div>
+          <div onClick={() => handleStatsClick('expired')} className="cursor-pointer">
+            <StatsCard
+              title="Expired"
+              value={stats.expired}
+              icon={XCircle}
+              gradient="bg-gradient-to-r from-red-500 to-red-600"
+              trend="Need attention"
+              delay={0.4}
+            />
+          </div>
+        </div>
+
+        {/* Recent Medicines */}
+        <motion.div
+          
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5 }}
+          
+          className="space-y-6"
+        >
+          <div className="flex justify-between items-center">
+            <h2 className="text-2xl font-bold text-slate-800">Recent Medicines</h2>
+            <button
+              onClick={() => navigate(createPageUrl("Medicines"))}
+              className="text-blue-600 hover:text-blue-700 font-medium transition-colors"
+            >
+              View All →
+            </button>
+          </div>
+
+          {recentMedicines.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {recentMedicines.map((medicine, index) => (
+                <MedicineCard
+                  key={medicine.id}
+                  medicine={medicine}
+                  onTakeDose={handleTakeDose}
+                  onEdit={() => navigate(`${createPageUrl("Medicines")}?edit=${medicine.id}`)}
+                  delay={0.6 + (index * 0.1)}
+                />
+              ))}
+            </div>
+          ) : (
+            <motion.div
+              
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.6 }}
+              
+              className="text-center py-16"
+            >
+              <div className="w-24 h-24 bg-gradient-to-r from-blue-100 to-cyan-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                <Pill className="w-12 h-12 text-blue-500" />
+              </div>
+              <h3 className="text-xl font-semibold text-slate-700 mb-2">No medicines yet</h3>
+              <p className="text-slate-500 mb-6">Start by adding your first medicine to track your health routine</p>
+              <button
+                onClick={() => navigate(createPageUrl("AddMedicine"))}
+                className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-500 to-cyan-500 text-white px-6 py-3 rounded-lg hover:shadow-lg transition-all duration-200 hover:scale-105"
+              >
+                <Pill className="w-4 h-4" />
+                Add Your First Medicine
+              </button>
+            </motion.div>
+          )}
+        </motion.div>
+      </div>
+    </div>
+  );
+}
